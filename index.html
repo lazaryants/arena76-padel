@@ -79,10 +79,11 @@ let audio;function sound(f){try{if(!audio)return;const o=audio.createOscillator(
 function unlock(){try{audio??=new AudioContext();audio.resume()}catch{}}
 function finish(side,why){active=false;points[side===1?0:1]++;score.textContent=points.join(' : ');msg.textContent=why+' · Нажмите «Подача»';server=1-server;}
 function launch(p,serve=false){
- p.swing=.38;
- const human=p===players[0],fresh=human&&gestureAge<.23,high=!serve&&human&&lob;
+ p.swing=.38;aiClock=0;
+ const human=p===players[0],fresh=human&&gestureAge<.23,opponents=players.filter(q=>q.side!==p.side),skill=Number(level.value),high=!serve&&(human?lob:opponents.every(q=>Math.abs(q.y)<4.8)&&Math.random()<(skill===4?.14:skill===6?.33:.55));
  const power=!serve&&human&&!high?clamp((boost>0?.75:0)+(fresh?Math.max(0,-gestureY)*.45:0),0,1):0;
  let targetX=serve?(p.x<0?2.8:-2.8):human?clamp((fresh?gestureX*5:0)+rand(-.45,.45),-4.25,4.25):rand(-4.3,4.3);
+ if(!serve&&!human){const spread=skill===4?1.5:skill===6?.85:.45;const candidates=[-3.8,0,3.8];let best=-Infinity;for(const x of candidates){const room=Math.min(...opponents.map(q=>Math.abs(q.x-x)));const value=room+rand(0,spread*2);if(value>best){best=value;targetX=clamp(x+rand(-spread,spread),-4.25,4.25);}}}
  const targetY=-p.side*(serve?5:high?8.6:human?7.4+power*.8:rand(6,9));
  let t=serve?1.25:high?2.05:human?1.30-power*.36:rand(1.05,1.5);
  // Keep a minimum net clearance, especially when contacting a low ball near the net.
@@ -94,13 +95,106 @@ function launch(p,serve=false){
 }
 function serve(){unlock();if(active){boost=.6;mode();return}const p=players[server?3:0];p.x=server?2.5:-2.5;p.y=server?-7.7:7.7;if(!server){tx=p.x;ty=p.y}b={x:p.x,y:p.y,z:.65,vx:0,vy:0,vz:0,last:p.side,bounces:0};active=true;launch(p,true);msg.textContent='Розыгрыш';}
 function move(p,x,y,s,dt){const ox=p.x,oy=p.y;let dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy),k=Math.min(1,s*dt/Math.max(.001,d));p.x=clamp(p.x+dx*k,-4.7,4.7);p.y=clamp(p.y+dy*k,p.side===1?.4:-9.6,p.side===1?9.6:-.4);const mx=p.x-ox,my=p.y-oy,dist=Math.hypot(mx,my);if(dist>.0001){p.moveX=mx/dist;p.moveY=my/dist;}p.gait=(p.gait||0)+(Math.min(1,dist/dt/4)-(p.gait||0))*Math.min(1,dt*12);p.phase=((p.phase||0)+dist*6)%(Math.PI*2);p.swing=Math.max(0,(p.swing||0)-dt);}
-function step(dt){gestureAge+=dt;if(gestureAge>.23){gestureX=gestureY=0;}const wasBoost=boost>0;boost=Math.max(0,boost-dt);if(wasBoost&&boost===0)mode();move(players[0],tx,ty,13,dt);
-for(let i=1;i<4;i++){let p=players[i],mate=players[i===1?0:i===2?3:2],chase=active&&b.last!==p.side&&Math.abs(b.y)<11&&(p.side*b.y>0||p.side*b.vy>0)&&Math.hypot(b.x-p.x,b.y-p.y)<Math.hypot(b.x-mate.x,b.y-mate.y);move(p,chase?b.x: i===2?-2.6:2.6,chase?b.y:p.side*6,Number(level.value),dt)}
-if(!active)return;const oldY=b.y;b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;b.vz-=9.81*dt;
-if(oldY*b.y<=0&&oldY!==b.y&&b.z<.9){finish(-b.last,'Мяч в сетке');return}
-if(b.z<=.04&&b.vz<0){if(b.y*b.last>=0){finish(-b.last,'Мяч на своей половине');return}b.bounces++;if(b.bounces>1){finish(b.last,'Двойной отскок');return}b.z=.04;b.vz=-b.vz*.78;b.vx*=.91;b.vy*=.91;sound(180)}
-for(const [axis,limit] of [['x',5],['y',10]]){if(Math.abs(b[axis])>=limit){const ay=Math.abs(b.y),height=axis==='y'||ay>=8?4:3,glass=axis==='y'?b.z<=3:ay>=8?b.z<=3:ay>=6&&b.z<=2;if(b.z>height){finish(-b.last,'Мяч за пределами корта');return}if(b.bounces===0&&b.y*b.last<0){finish(-b.last,'Стена до отскока');return}b[axis]=Math.sign(b[axis])*(2*limit-Math.abs(b[axis]));b['v'+axis]*=glass?-.82:-.65;if(!glass){const tangent=axis==='x'?'vy':'vx';b[tangent]*=.85;b[tangent]+=rand(-.45,.45);b.vz+=rand(-.35,.35)}sound(glass?280:125)}}
-for(const p of players){if(p.side!==b.last&&b.y*p.side>0&&b.z<2.1&&b.z>.12&&Math.hypot(b.x-p.x,b.y-p.y)<.8){launch(p);break}}}
+// The same flight integrator drives the real ball and the robots' prediction.
+// A forecast uses the mean mesh rebound, never the future random outcome.
+function advanceBall(q,dt,real=false){
+ const oldY=q.y;q.x+=q.vx*dt;q.y+=q.vy*dt;q.z+=q.vz*dt;q.vz-=9.81*dt;
+ if(oldY*q.y<=0&&oldY!==q.y&&q.z<.9)return [-q.last,'Мяч в сетке'];
+ if(q.z<=.04&&q.vz<0){
+  if(q.y*q.last>=0)return [-q.last,'Мяч на своей половине'];
+  q.bounces++;if(q.bounces>1)return [q.last,'Двойной отскок'];
+  q.z=.04;q.vz=-q.vz*.78;q.vx*=.91;q.vy*=.91;if(real)sound(180);
+ }
+ for(const [axis,limit] of [['x',5],['y',10]]){
+  if(Math.abs(q[axis])<limit)continue;
+  const ay=Math.abs(q.y),height=axis==='y'||ay>=8?4:3,glass=axis==='y'?q.z<=3:ay>=8?q.z<=3:ay>=6&&q.z<=2;
+  if(q.z>height)return [-q.last,'Мяч за пределами корта'];
+  if(q.bounces===0&&q.y*q.last<0)return [-q.last,'Стена до отскока'];
+  q[axis]=Math.sign(q[axis])*(2*limit-Math.abs(q[axis]));q['v'+axis]*=glass?-.82:-.65;
+  if(!glass){const tangent=axis==='x'?'vy':'vx';q[tangent]*=.85;if(real){q[tangent]+=rand(-.45,.45);q.vz+=rand(-.35,.35);}}
+  if(real)sound(glass?280:125);
+ }
+ return null;
+}
+let aiClock=0,aiPlan=null,aiLast=0,aiBounce=-1,aiLevel=0;
+function forecast(speed){
+ const q={...b},side=-q.last,opts=[],h=1/120;
+ const horizon=speed===4?1.25:speed===6?2.1:3.0;
+ for(let i=0;i<=Math.ceil(horizon/h);i++){
+  if(i&&advanceBall(q,h))break;
+  if(i%6===0&&side*q.y>.25&&q.z>.12&&q.z<2.1)
+   opts.push({x:clamp(q.x,-4.7,4.7),y:side*clamp(side*q.y,.4,9.6),t:i*h,z:q.z});
+ }
+ return opts;
+}
+function planRobots(speed){
+ if(!active)return null;
+ const side=-b.last,ids=side===1?[0,1]:[2,3],path=forecast(speed);
+ if(!path.length)return null;
+ let best=null,backup=null;
+ for(const i of ids){
+  const p=players[i],human=i===0;
+  // Human availability is estimated from their current destination, not assumed perfect.
+  const px=human?tx:p.x,py=human?ty:p.y;
+  for(const q of path){
+   const distance=Math.hypot(q.x-px,q.y-py);
+   const arrival=Math.max(0,distance-.52)/(human?10:speed);
+   const reaction=human?.10:speed===4?.23:speed===6?.12:.045;
+   const lateness=Math.max(0,arrival+reaction-q.t);
+   const cost=q.t+distance*.028+(human?.13:0);
+   const candidate={i,x:q.x,y:q.y,t:q.t,cost,late:lateness,side};
+   if(lateness<=.035&&(!best||cost<best.cost))best=candidate;
+   if(!backup||lateness+cost*.12<backup.late+backup.cost*.12)backup=candidate;
+  }
+ }
+ return best||backup;
+}
+function robotTargets(speed,dt){
+ aiClock-=dt;
+ if(!active){aiPlan=null;aiClock=0;}
+ else if(aiClock<=0||aiLast!==b.last||aiBounce!==b.bounces||aiLevel!==speed){
+  aiPlan=planRobots(speed);aiLast=b.last;aiBounce=b.bounces;aiLevel=speed;
+  aiClock=speed===4?.22:speed===6?.12:.065;
+ }
+ const result=[];
+ for(let i=1;i<4;i++){
+  const p=players[i],mate=players[i===1?0:i===2?3:2],left=i===2;
+  let x=left?-2.6:2.6,y=p.side*6;
+  if(active){
+   if(aiPlan&&aiPlan.side===p.side){
+    if(aiPlan.i===i){x=aiPlan.x;y=aiPlan.y;}
+    else {
+     const mateX=aiPlan.x,mateY=aiPlan.y;
+     // Cover the open half and stay approximately in line with the receiver.
+     x=mateX>0?-2.8:2.8;
+     y=p.side*clamp(Math.abs(mateY),3.7,8.0);
+     if(i===1&&aiPlan.i===0&&Math.abs(mate.x-x)<1.6)x=mate.x>0?-3:3;
+    }
+   }else if(b.last===p.side){
+    // After an attacking shot the pair advances together, without crowding the net.
+    const forward=b.vz<4?3.2:4.7;
+    x=left?-2.5:2.5;y=p.side*forward;
+    if(i===1){x=mate.x>0?-2.6:2.6;y=p.side*clamp(Math.abs(mate.y),3.2,7.5);}
+   }else{
+    // A long lob may not be hittable within the prediction horizon yet.
+    x=clamp(x+b.x*.18,-4.2,4.2);
+    y=p.side*(b.z>2.1?7.4:5.7);
+   }
+  }
+  result.push([p,x,y]);
+ }
+ return result;
+}
+function step(dt){
+ gestureAge+=dt;if(gestureAge>.23){gestureX=gestureY=0;}
+ const wasBoost=boost>0;boost=Math.max(0,boost-dt);if(wasBoost&&boost===0)mode();
+ move(players[0],tx,ty,13,dt);
+ const speed=Number(level.value);
+ for(const [p,x,y] of robotTargets(speed,dt))move(p,x,y,speed,dt);
+ if(!active)return;
+ const fault=advanceBall(b,dt,true);if(fault){finish(...fault);return;}
+ for(const p of players){if(p.side!==b.last&&b.y*p.side>0&&b.z<2.1&&b.z>.12&&Math.hypot(b.x-p.x,b.y-p.y)<.8){launch(p);break}}
+}
 let last=performance.now(),acc=0;function frame(now){acc+=Math.min(.08,(now-last)/1000);last=now;while(acc>=1/120){step(1/120);acc-=1/120}draw();requestAnimationFrame(frame)}requestAnimationFrame(frame);
 function mouse(e){const oldX=tx,oldY=ty;const r=c.getBoundingClientRect(),v=(e.clientY-r.top-oy)/(scale*.67),y=(v*1.26+2)/(1+.026*v);ty=clamp(y,.4,9.6);tx=clamp((e.clientX-r.left-ox)*(1+.026*(10-ty))/scale,-4.7,4.7);gesture(tx-oldX,ty-oldY)}
 c.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')mouse(e)});c.addEventListener('pointerdown',e=>{unlock();if(e.pointerType==='mouse')mouse(e);if(!active)serve();else {boost=.6;mode();}});
