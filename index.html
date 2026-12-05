@@ -24,7 +24,9 @@ function panel(x1,y1,x2,y2,lo,hi,mesh,front=false){
  for(const t of [0,1])line(at(t,lo),at(t,hi),'#263b49',2);
  line(at(0,hi),at(1,hi),mesh?'#547281':'#8ed7e4',2);
 }
-function endWall(y,front=false){panel(-5,y,5,y,0,3,false,front);panel(-5,y,5,y,3,4,true,front);}
+function endWall(y){panel(-5,y,5,y,0,3,false);}
+// Near glass is rendered as a subtle overlay, without opaque posts or upper fencing.
+function nearGlass(){poly([[-5,10,0],[5,10,0],[5,10,3],[-5,10,3]],'rgba(139,221,239,.035)','#a2e3ed66',1);for(let x=-3;x<=3;x+=2)line([x,10,0],[x,10,3],'#b4e4ee44',.8);line([-5,10,3],[5,10,3],'#a2e3ed88',1);}
 function sideWall(x){for(const sign of [-1,1]){panel(x,sign*10,x,sign*8,0,3,false);panel(x,sign*8,x,sign*6,0,2,false);panel(x,sign*10,x,sign*8,3,4,true);panel(x,sign*8,x,sign*6,2,3,true);panel(x,sign*6,x,0,0,3,true);}}
 let layers=null;
 function makeLayer(fn){const layer=document.createElement('canvas');layer.width=c.width;layer.height=c.height;const old=g;g=layer.getContext('2d');g.setTransform(c.width/W,0,0,c.height/H,0,0);try{fn()}finally{g=old}return layer;}
@@ -33,7 +35,7 @@ for(let y=-10;y<10;y+=2)poly([[-5,y],[5,y],[5,y+1],[-5,y+1]],'#ffffff05');
 for(const y of [-7,7])line([-5,y],[5,y],'#e7f2ff',2);line([0,-7],[0,7],'#e7f2ff',2);
 endWall(-10);sideWall(-5);sideWall(5);for(const x of [-5,5]){for(const sign of [-1,1]){line([x,sign*10,.015],[x,sign*6,.015],'#9de2ed',2.4);line([x,sign*6,.015],[x,0,.015],'#526f80',2.4);line([x,sign*6,0],[x,sign*6,3],'#a0b7c1',2);}}});
 const net=makeLayer(()=>{panel(-5,0,5,0,0,.9,true);line([-5,0,.9],[5,0,.9],'#fff',3);});
-return {back,net,w:c.width,h:c.height};}
+const front=makeLayer(nearGlass);return {back,net,front,w:c.width,h:c.height};}
 function player(p){const x=p.x,y=p.y,dir=-p.side,col=p.side===1?'#48d9b2':'#ff9673',r=scale/(1+.026*(10-y));const P=(dx,dy,z)=>[x+dx,y+dy,z];
 g.beginPath();const q=project(x,y);g.ellipse(q[0],q[1],r*.36,r*.14,0,0,Math.PI*2);g.fillStyle='#102e4766';g.fill();
 for(const side of [-1,1]){line(P(side*.13,0,.78),P(side*.22,dir*.10,.42),'#25394d',r*.13);line(P(side*.22,dir*.10,.42),P(side*.27,-dir*.12,.07),'#d8ad8c',r*.10);line(P(side*.27,-dir*.12,.06),P(side*.27,dir*.15,.06),'#f1f5f8',r*.11);}
@@ -45,7 +47,7 @@ line(P(.43,dir*.20,1.05),P(.61,dir*.23,1.18),'#e0c3a0',r*.065);const racket=proj
 function draw(){if(!W||!H||!c.width||!c.height)return;if(!layers||layers.w!==c.width||layers.h!==c.height)layers=courtLayers();
 g.clearRect(0,0,W,H);g.drawImage(layers.back,0,0,W,H);
 function ball(){circle(...project(b.x,b.y),Math.max(3,scale*.095),'#102e4799');circle(...project(b.x,b.y,b.z),Math.max(4,scale*.075),'#f4ff58');}
-for(const p of players.filter(p=>p.y<0).sort((a,b)=>a.y-b.y))player(p);if(b.y<0)ball();g.drawImage(layers.net,0,0,W,H);for(const p of players.filter(p=>p.y>=0).sort((a,b)=>a.y-b.y))player(p);if(b.y>=0)ball();}
+for(const p of players.filter(p=>p.y<0).sort((a,b)=>a.y-b.y))player(p);if(b.y<0)ball();g.drawImage(layers.net,0,0,W,H);for(const p of players.filter(p=>p.y>=0).sort((a,b)=>a.y-b.y))player(p);if(b.y>=0)ball();g.drawImage(layers.front,0,0,W,H);}
 let audio;function sound(f){try{if(!audio)return;const o=audio.createOscillator(),v=audio.createGain();o.frequency.value=f;v.gain.setValueAtTime(.035,audio.currentTime);v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.08);o.connect(v);v.connect(audio.destination);o.start();o.stop(audio.currentTime+.09)}catch{}}
 function unlock(){try{audio??=new AudioContext();audio.resume()}catch{}}
 function finish(side,why){active=false;points[side===1?0:1]++;score.textContent=points.join(' : ');msg.textContent=why+' · Нажмите «Подача»';server=1-server;}
