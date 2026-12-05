@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Arena76 Padel</title><style>
-*{box-sizing:border-box}body{margin:0;background:#101b27;color:#edf6ff;font:16px system-ui}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:#182b3c}h1{font-size:20px;margin:0}button[aria-pressed="true"]{background:#a16c24;border-color:#ffd479}button,select{background:#28485d;color:white;border:1px solid #54748a;border-radius:8px;padding:8px}#game{height:calc(100dvh - 60px);min-height:320px;display:flex;flex-direction:column}canvas{width:100%;flex:1;min-height:0;touch-action:none}#pad{display:none;touch-action:none;text-align:center;background:#243b4c;padding:22px;border-top:1px solid #587b92}#msg{text-align:center;padding:5px;font-size:13px} @media(pointer:coarse){#pad{display:block}}details{padding:16px;max-width:900px;margin:auto} 
-</style></head><body><header><h1>Arena76 Padel</h1><b id="score">0 : 0</b><button id="serve">Подача / удар</button><button id="lob" aria-pressed="false">Свеча</button><span id="shot" style="font-size:13px;color:#c4e6f4">Обычный удар</span><button id="pause" aria-pressed="false">Пауза</button><button id="reset">Заново</button><select id="level"><option value="4">Новичок</option><option value="6" selected>Средний</option><option value="8">Опытный</option></select><button id="full">⛶</button></header><main id="game"><canvas id="court"></canvas><div id="msg">Мышь — движение и направление удара, клик — усиление, L — свеча. Нажмите «Подача».</div><div id="pad">Тачпад · движение пальцем · тап — подача / усиление · свеча кнопкой сверху</div></main><details><summary>Правила и история падела</summary><p>Современный падел возник в Мексике в конце 1960-х годов. Обычно играют парами на корте 10 × 20 м. Подача снизу после отскока направляется по диагонали. После перелёта сетки мяч должен сначала коснуться покрытия, прежде чем попасть в стену соперника. После отскока от стены его можно вернуть до второго касания пола. В стандартной игре счёт ведётся как в теннисе. В этом прототипе используется упрощённый счёт по очкам и тренировочная подача.</p></details>
+*{box-sizing:border-box}body{margin:0;background:#101b27;color:#edf6ff;font:16px system-ui}header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 16px;background:#182b3c}h1{font-size:20px;margin:0}button[aria-pressed="true"]{background:#a16c24;border-color:#ffd479}button,select{background:#28485d;color:white;border:1px solid #54748a;border-radius:8px;padding:8px}#game{height:calc(100dvh - 60px);min-height:320px;display:flex;flex-direction:column}canvas{width:100%;flex:1;min-height:0;touch-action:none}#pad{display:none;touch-action:none;text-align:center;background:#243b4c;padding:22px;border-top:1px solid #587b92}#msg{text-align:center;padding:5px;font-size:13px} @media(pointer:coarse){#pad{display:block}}details{padding:16px;max-width:900px;margin:auto}header{position:relative}#settingsPanel{position:absolute;right:8px;top:calc(100% + 6px);z-index:10;background:#182b3c;border:1px solid #54748a;border-radius:8px;padding:12px;width:min(290px,calc(100vw - 16px));box-shadow:0 6px 18px #0006}#settingsPanel label{display:flex;align-items:center;gap:8px;cursor:pointer}#settingsPanel input{accent-color:#48d9b2;width:18px;height:18px}#settingsPanel small{display:block;color:#b9d1df;margin-top:8px;line-height:1.5} 
+</style></head><body><header><h1>Arena76 Padel</h1><b id="score">0 : 0</b><button id="serve">Подача / удар</button><button id="lob" aria-pressed="false">Свеча</button><span id="shot" style="font-size:13px;color:#c4e6f4">Обычный удар</span><button id="pause" aria-pressed="false">Пауза</button><button id="reset">Заново</button><select id="level"><option value="4">Новичок</option><option value="6" selected>Средний</option><option value="8">Опытный</option></select><button id="settingsButton" aria-expanded="false" aria-controls="settingsPanel">⚙ Настройки</button><div id="settingsPanel" hidden><label><input id="trace" type="checkbox"> Траектория мяча (T)</label><small><span style="color:#ffdc59">Жёлтая</span> — пройденный путь.<br><span style="color:#91ecff">Голубой пунктир</span> — прогноз.<br>Кольца — точки отскоков.</small></div><button id="full">⛶</button></header><main id="game"><canvas id="court"></canvas><div id="msg">Мышь — движение и направление удара, клик — усиление, L — свеча. Нажмите «Подача».</div><div id="pad">Тачпад · движение пальцем · тап — подача / усиление · свеча кнопкой сверху</div></main><details><summary>Правила и история падела</summary><p>Современный падел возник в Мексике в конце 1960-х годов. Обычно играют парами на корте 10 × 20 м. Подача снизу после отскока направляется по диагонали. После перелёта сетки мяч должен сначала коснуться покрытия, прежде чем попасть в стену соперника. После отскока от стены его можно вернуть до второго касания пола. В стандартной игре счёт ведётся как в теннисе. В этом прототипе используется упрощённый счёт по очкам и тренировочная подача.</p></details>
 <script>
 'use strict';
 const c=document.querySelector('canvas');let g=c.getContext('2d');const msg=document.querySelector('#msg'),score=document.querySelector('#score'),level=document.querySelector('#level');
@@ -15,6 +15,50 @@ function mode(){lobButton.setAttribute("aria-pressed",String(lob));shot.textCont
 function toggleLob(){lob=!lob;mode();}
 function gesture(dx,dy){if(Math.hypot(dx,dy)<.015)return;gestureX=clamp(gestureX*.55+dx*.45,-1.5,1.5);gestureY=clamp(gestureY*.55+dy*.45,-1.5,1.5);gestureAge=0;}
 let b={x:-2.5,y:7,z:1,vx:0,vy:0,vz:0,last:1,bounces:0};
+const traceInput=document.querySelector('#trace'),settingsButton=document.querySelector('#settingsButton'),settingsPanel=document.querySelector('#settingsPanel');
+let showTrace=false,trail=[],future=[],traceClock=0,forecastClock=0;
+try{showTrace=localStorage.getItem('padel.showTrace')==='1';}catch{}
+traceInput.checked=showTrace;
+function setSettings(open){settingsPanel.hidden=!open;settingsButton.setAttribute('aria-expanded',String(open));}
+settingsButton.onclick=()=>setSettings(settingsPanel.hidden);
+document.addEventListener('pointerdown',e=>{if(!settingsPanel.hidden&&!settingsPanel.contains(e.target)&&!settingsButton.contains(e.target))setSettings(false);});
+function setTrace(on){
+ showTrace=!!on;traceInput.checked=showTrace;
+ try{localStorage.setItem('padel.showTrace',showTrace?'1':'0');}catch{}
+ clearTrace();if(showTrace&&active){trail.push(tracePoint(b));refreshTrace();}
+}
+traceInput.onchange=()=>setTrace(traceInput.checked);
+function tracePoint(q,event=''){return {x:q.x,y:q.y,z:q.z,event};}
+function clearTrace(){trail=[];future=[];traceClock=0;forecastClock=0;}
+function rebound(before,q){if(q.bounces>before.bounces)return 'floor';if(before.vx*q.vx<0||before.vy*q.vy<0)return 'wall';return '';}
+function refreshTrace(){
+ if(!showTrace||!active){future=[];return;}
+ const q={...b},out=[tracePoint(q)],h=1/120;
+ for(let i=1;i<=360;i++){
+  const before={vx:q.vx,vy:q.vy,bounces:q.bounces};
+  const fault=advanceBall(q,h,false),event=rebound(before,q);
+  if(event||fault||i%4===0)out.push(tracePoint(q,event));
+  if(fault)break;
+ }
+ future=out;forecastClock=.083;
+}
+function recordTrace(dt,before,fault){
+ if(!showTrace)return;
+ traceClock+=dt;forecastClock-=dt;const event=rebound(before,b);
+ if(event||fault||traceClock>=1/30){trail.push(tracePoint(b,event));if(trail.length>120)trail.shift();traceClock=0;}
+ if(fault)future=[];else if(event||forecastClock<=0)refreshTrace();
+}
+function drawTraceLine(pts,color,dashed){
+ if(pts.length<2)return;
+ g.save();g.lineWidth=dashed?1.8:2.4;g.strokeStyle=color;g.lineJoin='round';g.lineCap='round';g.setLineDash(dashed?[6,5]:[]);
+ g.beginPath();for(let i=0;i<pts.length;i++){const p=pts[i],q=project(p.x,p.y,p.z);if(i)g.lineTo(...q);else g.moveTo(...q);}g.stroke();g.setLineDash([]);
+ for(const p of pts){if(!p.event)continue;const q=project(p.x,p.y,p.z);g.beginPath();g.arc(q[0],q[1],Math.max(3,scale*.042),0,Math.PI*2);g.strokeStyle=p.event==='floor'?'#ffffff':color;g.lineWidth=1.5;g.stroke();}
+ g.restore();
+}
+function drawTrace(){
+ if(!showTrace)return;
+ drawTraceLine(trail,'#ffdc59',false);if(active)drawTraceLine(future,'#91ecff',true);
+}
 function project(x,y,z=0){const p=1/(1+0.026*(10-y));return [ox+x*scale*p,oy+(y-2)*scale*.67*p-z*scale*p];}
 function resize(){const r=c.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;c.width=Math.round(W*d);c.height=Math.round(H*d);g.setTransform(d,0,0,d,0,0);scale=Math.min(W/12,H/17);ox=W/2;oy=H*.60;}
 new ResizeObserver(resize).observe(c);resize();
@@ -74,7 +118,7 @@ function player(p){
  const racket=project(...P(rx,ry,rz));g.save();g.translate(...racket);g.rotate(-angle);g.beginPath();g.ellipse(0,0,r*.15,r*.20,0,0,Math.PI*2);g.fillStyle='#263846';g.fill();g.strokeStyle=col;g.lineWidth=1.5;g.stroke();for(const dx of [-.055,.055])for(const dz of [-.07,.04])circle(dx*r,dz*r,Math.max(.7,r*.018),'#9ab0bb');g.restore();
 }
 function draw(){if(!W||!H||!c.width||!c.height)return;if(!layers||layers.w!==c.width||layers.h!==c.height)layers=courtLayers();
-g.clearRect(0,0,W,H);g.drawImage(layers.back,0,0,W,H);
+g.clearRect(0,0,W,H);g.drawImage(layers.back,0,0,W,H);drawTrace();
 function ball(){circle(...project(b.x,b.y),Math.max(3,scale*.095),'#102e4799');circle(...project(b.x,b.y,b.z),Math.max(4,scale*.075),'#f4ff58');}
 for(const p of players.filter(p=>p.y<0).sort((a,b)=>a.y-b.y))player(p);if(b.y<0)ball();g.drawImage(layers.net,0,0,W,H);for(const p of players.filter(p=>p.y>=0).sort((a,b)=>a.y-b.y))player(p);if(b.y>=0)ball();g.drawImage(layers.front,0,0,W,H);}
 let audio;function sound(f){try{if(!audio)return;const o=audio.createOscillator(),v=audio.createGain();o.frequency.value=f;v.gain.setValueAtTime(.035,audio.currentTime);v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.08);o.connect(v);v.connect(audio.destination);o.start();o.stop(audio.currentTime+.09)}catch{}}
@@ -111,11 +155,11 @@ function launch(p,serve=false){
    }
   }
  }
- b.vx=(targetX-b.x)/t;b.vy=(targetY-b.y)/t;b.vz=(.05-b.z+4.905*t*t)/t;b.last=p.side;b.bounces=0;if(p.side===-1)receiveWing=ownWing();
+ b.vx=(targetX-b.x)/t;b.vy=(targetY-b.y)/t;b.vz=(.05-b.z+4.905*t*t)/t;b.last=p.side;b.bounces=0;if(p.side===-1)receiveWing=ownWing();if(showTrace){trail.push(tracePoint(b));if(trail.length>120)trail.shift();refreshTrace();}
  if(human&&!serve){lob=false;boost=0;gestureAge=1;gestureX=gestureY=0;mode();msg.textContent=high?'Свеча':power>.35?'Усиленный удар':'Розыгрыш';}
  sound(high?360:440);
 }
-function serve(){if(paused)return;unlock();if(active){boost=.6;mode();return}const p=players[server?3:0];p.x=server?2.5:-2.5;p.y=server?-7.7:7.7;if(!server){tx=p.x;ty=p.y}b={x:p.x,y:p.y,z:.65,vx:0,vy:0,vz:0,last:p.side,bounces:0};active=true;launch(p,true);msg.textContent='Розыгрыш';}
+function serve(){if(paused)return;unlock();if(active){boost=.6;mode();return}const p=players[server?3:0];p.x=server?2.5:-2.5;p.y=server?-7.7:7.7;if(!server){tx=p.x;ty=p.y}b={x:p.x,y:p.y,z:.65,vx:0,vy:0,vz:0,last:p.side,bounces:0};clearTrace();active=true;launch(p,true);msg.textContent='Розыгрыш';}
 function move(p,x,y,s,dt){const ox=p.x,oy=p.y;let dx=x-p.x,dy=y-p.y,d=Math.hypot(dx,dy),k=Math.min(1,s*dt/Math.max(.001,d));p.x=clamp(p.x+dx*k,-4.7,4.7);p.y=clamp(p.y+dy*k,p.side===1?.4:-9.6,p.side===1?9.6:-.4);const mx=p.x-ox,my=p.y-oy,dist=Math.hypot(mx,my);if(dist>.0001){p.moveX=mx/dist;p.moveY=my/dist;}p.gait=(p.gait||0)+(Math.min(1,dist/dt/4)-(p.gait||0))*Math.min(1,dt*12);p.phase=((p.phase||0)+dist*6)%(Math.PI*2);p.swing=Math.max(0,(p.swing||0)-dt);}
 // The same flight integrator drives the real ball and the robots' prediction.
 // A forecast uses the mean mesh rebound, never the future random outcome.
@@ -218,12 +262,12 @@ function step(dt){
  const speed=Number(level.value);
  for(const [p,x,y] of robotTargets(speed,dt))move(p,x,y,speed,dt);
  if(!active)return;
- const fault=advanceBall(b,dt,true);if(fault){finish(...fault);return;}
+ const before=showTrace?{vx:b.vx,vy:b.vy,bounces:b.bounces}:null;const fault=advanceBall(b,dt,true);if(before)recordTrace(dt,before,fault);if(fault){finish(...fault);return;}
  for(const p of players){if(p===players[1]&&b.last===-1&&b.x*receiveWing>.35)continue;if(p.side!==b.last&&b.y*p.side>0&&b.z<2.1&&b.z>.12&&Math.hypot(b.x-p.x,b.y-p.y)<.8){launch(p);break}}
 }
 let last=performance.now(),acc=0;function frame(now){const elapsed=Math.min(.08,Math.max(0,(now-last)/1000));last=now;if(paused||document.hidden){acc=0;}else{acc+=elapsed;while(acc>=1/120){step(1/120);acc-=1/120}}draw();if(paused){g.fillStyle='rgba(10,20,30,.40)';g.fillRect(0,0,W,H);g.fillStyle='#f2f8ff';g.font='bold 24px system-ui';g.textAlign='center';g.fillText('ПАУЗА',W/2,H*.45);g.font='14px system-ui';g.fillText('Нажмите «Продолжить»',W/2,H*.45+28);g.textAlign='start';}requestAnimationFrame(frame)}requestAnimationFrame(frame);
 function mouse(e){if(paused)return;const oldX=tx,oldY=ty;const r=c.getBoundingClientRect(),v=(e.clientY-r.top-oy)/(scale*.67),y=(v*1.26+2)/(1+.026*v);ty=clamp(y,.4,9.6);tx=clamp((e.clientX-r.left-ox)*(1+.026*(10-ty))/scale,-4.7,4.7);gesture(tx-oldX,ty-oldY)}
 c.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')mouse(e)});c.addEventListener('pointerdown',e=>{if(paused)return;unlock();if(e.pointerType==='mouse')mouse(e);if(!active)serve();else {boost=.6;mode();}});
 const pad=document.querySelector('#pad');let touch=null;pad.onpointerdown=e=>{if(paused||touch)return;unlock();pad.setPointerCapture(e.pointerId);touch={id:e.pointerId,x:e.clientX,y:e.clientY,d:0}};pad.onpointermove=e=>{if(paused||!touch||touch.id!==e.pointerId)return;let dx=e.clientX-touch.x,dy=e.clientY-touch.y;touch.d+=Math.hypot(dx,dy);tx=clamp(tx+dx*.045,-4.7,4.7);ty=clamp(ty+dy*.055,.4,9.6);gesture(dx*.045,dy*.055);touch.x=e.clientX;touch.y=e.clientY};pad.onpointerup=e=>{if(touch?.id!==e.pointerId)return;if(touch.d<8)serve();touch=null};pad.onpointercancel=()=>touch=null;
-pauseButton.onclick=()=>setPaused(!paused);document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){touch=null;setPaused(true);}});lobButton.onclick=()=>{if(!paused)toggleLob();};document.querySelector('#serve').onclick=serve;document.querySelector('#reset').onclick=()=>{setPaused(false);active=false;lob=false;boost=0;gestureAge=1;mode();points=[0,0];score.textContent='0 : 0';server=0;msg.textContent='Нажмите «Подача»'};document.querySelector('#full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})};window.addEventListener('keydown',e=>{if(e.code==='KeyP'&&!e.repeat){e.preventDefault();setPaused(!paused);return;}if(!paused&&e.code==='KeyL'&&!e.repeat){toggleLob();}if(e.code==='Space'&&e.target===document.body){e.preventDefault();serve()}});
+pauseButton.onclick=()=>setPaused(!paused);document.addEventListener('visibilitychange',()=>{if(document.hidden&&active){touch=null;setPaused(true);}});lobButton.onclick=()=>{if(!paused)toggleLob();};document.querySelector('#serve').onclick=serve;document.querySelector('#reset').onclick=()=>{setPaused(false);active=false;clearTrace();lob=false;boost=0;gestureAge=1;mode();points=[0,0];score.textContent='0 : 0';server=0;msg.textContent='Нажмите «Подача»'};document.querySelector('#full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})};window.addEventListener('keydown',e=>{if(e.code==='Escape'&&!settingsPanel.hidden){setSettings(false);return;}if(e.code==='KeyT'&&!e.repeat){e.preventDefault();setTrace(!showTrace);return;}if(e.code==='KeyP'&&!e.repeat){e.preventDefault();setPaused(!paused);return;}if(!paused&&e.code==='KeyL'&&!e.repeat){toggleLob();}if(e.code==='Space'&&e.target===document.body){e.preventDefault();serve()}});
 </script></body></html>
