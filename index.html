@@ -80,12 +80,14 @@ for(const p of players.filter(p=>p.y<0).sort((a,b)=>a.y-b.y))player(p);if(b.y<0)
 let audio;function sound(f){try{if(!audio)return;const o=audio.createOscillator(),v=audio.createGain();o.frequency.value=f;v.gain.setValueAtTime(.035,audio.currentTime);v.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.08);o.connect(v);v.connect(audio.destination);o.start();o.stop(audio.currentTime+.09)}catch{}}
 function unlock(){try{audio??=new AudioContext();audio.resume()}catch{}}
 function finish(side,why){active=false;points[side===1?0:1]++;score.textContent=points.join(' : ');msg.textContent=why+' · Нажмите «Подача»';server=1-server;}
+let lastTargetWing=0,wingRun=0,receiveWing=-1;
+function ownWing(){return players[0].x>players[1].x+.8?1:players[0].x<players[1].x-.8?-1:(tx>1?1:tx<-1?-1:receiveWing||-1);}
 function launch(p,serve=false){
  p.swing=.38;aiClock=0;
  const human=p===players[0],fresh=human&&gestureAge<.23,opponents=players.filter(q=>q.side!==p.side),skill=Number(level.value),high=!serve&&(human?lob:opponents.every(q=>Math.abs(q.y)<4.8)&&Math.random()<(skill===4?.14:skill===6?.33:.55));
  const power=!serve&&human&&!high?clamp((boost>0?.75:0)+(fresh?Math.max(0,-gestureY)*.45:0),0,1):0;
  let targetX=serve?(p.x<0?2.8:-2.8):human?clamp((fresh?gestureX*5:0)+rand(-.45,.45),-4.25,4.25):rand(-4.3,4.3);
- if(!serve&&!human){const spread=skill===4?1.5:skill===6?.85:.45;const candidates=[-3.8,0,3.8];let best=-Infinity;for(const x of candidates){const room=Math.min(...opponents.map(q=>Math.abs(q.x-x)));const value=room+rand(0,spread*2);if(value>best){best=value;targetX=clamp(x+rand(-spread,spread),-4.25,4.25);}}}
+ if(!serve&&!human){const spread=skill===4?1.5:skill===6?.85:.45;const candidates=[-3.8,0,3.8];let best=-Infinity;for(const x of candidates){const room=Math.min(...opponents.map(q=>Math.abs(q.x-x)));const value=room+rand(0,spread*2);if(value>best){best=value;targetX=clamp(x+rand(-spread,spread),-4.25,4.25);}}if(p.side===-1){const wing=wingRun>=2?-lastTargetWing:Math.random()<.5?-1:1;wingRun=wing===lastTargetWing?wingRun+1:1;lastTargetWing=wing;targetX=wing*rand(1.7,4.1);}}
  let targetY=-p.side*(serve?5:high?8.6:human?7.4+power*.8:rand(6,9));
  let t=serve?1.25:high?2.05:human?1.30-power*.36:rand(1.05,1.5);
  // Keep a minimum net clearance, especially when contacting a low ball near the net.
@@ -109,7 +111,7 @@ function launch(p,serve=false){
    }
   }
  }
- b.vx=(targetX-b.x)/t;b.vy=(targetY-b.y)/t;b.vz=(.05-b.z+4.905*t*t)/t;b.last=p.side;b.bounces=0;
+ b.vx=(targetX-b.x)/t;b.vy=(targetY-b.y)/t;b.vz=(.05-b.z+4.905*t*t)/t;b.last=p.side;b.bounces=0;if(p.side===-1)receiveWing=ownWing();
  if(human&&!serve){lob=false;boost=0;gestureAge=1;gestureX=gestureY=0;mode();msg.textContent=high?'Свеча':power>.35?'Усиленный удар':'Розыгрыш';}
  sound(high?360:440);
 }
@@ -157,6 +159,8 @@ function planRobots(speed){
   // Human availability is estimated from their current destination, not assumed perfect.
   const px=human?tx:p.x,py=human?ty:p.y;
   for(const q of path){
+   if(side===1&&i===1&&q.x*receiveWing>.35)continue;
+   if(side===1&&i===0&&q.x*receiveWing<-.35)continue;
    const distance=Math.hypot(q.x-px,q.y-py);
    const arrival=Math.max(0,distance-.52)/(human?10:speed);
    const reaction=human?.10:speed===4?.23:speed===6?.12:.045;
@@ -194,13 +198,14 @@ function robotTargets(speed,dt){
     // After an attacking shot the pair advances together, without crowding the net.
     const forward=b.vz<4?3.2:4.7;
     x=left?-2.5:2.5;y=p.side*forward;
-    if(i===1){x=mate.x>0?-2.6:2.6;y=p.side*clamp(Math.abs(mate.y),3.2,7.5);}
+    if(i===1){x=-ownWing()*2.6;y=p.side*clamp(Math.abs(mate.y),3.2,7.5);}
    }else{
     // A long lob may not be hittable within the prediction horizon yet.
     x=clamp(x+b.x*.18,-4.2,4.2);
     y=p.side*(b.z>2.1?7.4:5.7);
    }
   }
+  if(i===1&&active&&b.last===-1){const wing=-receiveWing||1;x=wing*Math.max(.35,x*wing);}
   result.push([p,x,y]);
  }
  return result;
@@ -214,7 +219,7 @@ function step(dt){
  for(const [p,x,y] of robotTargets(speed,dt))move(p,x,y,speed,dt);
  if(!active)return;
  const fault=advanceBall(b,dt,true);if(fault){finish(...fault);return;}
- for(const p of players){if(p.side!==b.last&&b.y*p.side>0&&b.z<2.1&&b.z>.12&&Math.hypot(b.x-p.x,b.y-p.y)<.8){launch(p);break}}
+ for(const p of players){if(p===players[1]&&b.last===-1&&b.x*receiveWing>.35)continue;if(p.side!==b.last&&b.y*p.side>0&&b.z<2.1&&b.z>.12&&Math.hypot(b.x-p.x,b.y-p.y)<.8){launch(p);break}}
 }
 let last=performance.now(),acc=0;function frame(now){const elapsed=Math.min(.08,Math.max(0,(now-last)/1000));last=now;if(paused||document.hidden){acc=0;}else{acc+=elapsed;while(acc>=1/120){step(1/120);acc-=1/120}}draw();if(paused){g.fillStyle='rgba(10,20,30,.40)';g.fillRect(0,0,W,H);g.fillStyle='#f2f8ff';g.font='bold 24px system-ui';g.textAlign='center';g.fillText('ПАУЗА',W/2,H*.45);g.font='14px system-ui';g.fillText('Нажмите «Продолжить»',W/2,H*.45+28);g.textAlign='start';}requestAnimationFrame(frame)}requestAnimationFrame(frame);
 function mouse(e){if(paused)return;const oldX=tx,oldY=ty;const r=c.getBoundingClientRect(),v=(e.clientY-r.top-oy)/(scale*.67),y=(v*1.26+2)/(1+.026*v);ty=clamp(y,.4,9.6);tx=clamp((e.clientX-r.left-ox)*(1+.026*(10-ty))/scale,-4.7,4.7);gesture(tx-oldX,ty-oldY)}
